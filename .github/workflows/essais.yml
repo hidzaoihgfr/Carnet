@@ -96,8 +96,12 @@ jobs:
 
   windows:
     needs: construire
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [ecrire, garder, editions]
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -111,11 +115,11 @@ jobs:
           New-Item $reg -Force | Out-Null
           Set-ItemProperty $reg "Carnet.exe" "--remote-debugging-port=9222 --remote-allow-origins=*"
           npm install --no-save --no-package-lock playwright-core 2>&1 | Select-Object -Last 1
-          node essais/windows/pilote.mjs editions
+          node essais/windows/pilote.mjs editions ${{ matrix.partie }}
           exit $LASTEXITCODE
       # Un programme sans signature, qui s'installe et se met à jour seul, peut inquiéter l'antivirus : autant le savoir ici.
       - name: Antivirus de Windows
-        if: always()
+        if: matrix.partie == 'editions'
         shell: pwsh
         run: |
           $av = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
@@ -127,7 +131,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: photos
+          name: photos-${{ matrix.partie }}
           path: photos/*.jpg
           retention-days: 5
       - name: Photos

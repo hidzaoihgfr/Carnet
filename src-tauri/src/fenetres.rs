@@ -2,7 +2,7 @@
 use crate::etat::{garder_cadre, journal, prends, Cadre, Etat};
 use crate::pc;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::utils::config::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -24,14 +24,15 @@ pub fn livre(app: &AppHandle) {
             let _ = w.set_focus();
             return;
         }
+        *prends(&app.state::<Etat>().ouverture) = Some(Instant::now());
         if let Err(e) = creer_livre(&app) {
             journal(&app, &format!("le livre ne s'ouvre pas : {e}"));
         }
-        // Quoi qu'il arrive, on ne laisse personne devant rien.
-        std::thread::sleep(Duration::from_secs(9));
-        if let Some(w) = app.get_webview_window(LIVRE).filter(|w| !w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false)) {
-            journal(&app, "le livre a tardé");
+        // Un PC qui rame, comme au tout premier lancement : mieux vaut un cuir encore sans page que rien du tout.
+        std::thread::sleep(Duration::from_millis(1200));
+        if let Some(w) = app.get_webview_window(LIVRE).filter(|w| !w.is_visible().unwrap_or(true)) {
             let _ = w.show();
+            let _ = w.set_focus();
         }
     });
 }
@@ -75,6 +76,9 @@ fn creer_livre(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn montrer_livre(app: &AppHandle) {
+    if let Some(t) = prends(&app.state::<Etat>().ouverture).take() {
+        journal(app, &format!("livre ouvert en {} ms", t.elapsed().as_millis()));
+    }
     if let Some(w) = app.get_webview_window(LIVRE) {
         let _ = w.show();
         let _ = w.set_focus();

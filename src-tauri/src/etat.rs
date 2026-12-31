@@ -49,6 +49,8 @@ pub struct Etat {
     /// Change à chaque fois que le livre se ferme : celui qu'on rouvre aussitôt n'est pas emporté.
     pub fermetures: AtomicU32,
     pub geste: Mutex<Option<Instant>>,
+    /// Quand on a demandé le livre, tant qu'il n'est pas là.
+    pub ouverture: Mutex<Option<Instant>>,
 }
 
 /// Un verrou, même si une tâche s'est arrêtée en le tenant.
