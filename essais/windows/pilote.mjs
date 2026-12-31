@@ -340,8 +340,9 @@ if (partie('editions')) {
   await etape('retirer : le carnet reste', async () => {
     await arrete(); const avant = carnet().souvenirs.length;
     execFileSync(join(MAISON, 'uninstall.exe'), ['/S']);
-    await attend('le programme parti', () => !existsSync(EXE), 30000); await dort(1500);
-    assert.equal(demarrage(), undefined); assert.equal(existsSync(RACCOURCI), false); assert.equal(carnet().souvenirs.length, avant);
+    await attend('le programme parti', () => !existsSync(EXE), 30000);
+    await attend('plus rien au démarrage ni dans le menu', () => !demarrage() && !existsSync(RACCOURCI), 30000);
+    assert.equal(carnet().souvenirs.length, avant);
   });
   await etape('l’édition à donner, installée à la main', async () => {
     spawn(join(EDITIONS, 'edition/Carnet.exe'), { stdio: 'ignore' });
@@ -352,7 +353,7 @@ if (partie('editions')) {
     await relie(); await ouvre(); await ici().getByText('dès le matin').first().waitFor(); await dort(2500); await photo('edition');
     await feuille(); await dort(400); await geste('Touche', 'Echap'); await rangee();
     await arrete(); const ms = await ouvre();
-    await arrete(); execFileSync(join(MAISON, 'uninstall.exe'), ['/S']); await attend('retirée', () => !existsSync(EXE), 30000);
+    await arrete(); execFileSync(join(MAISON, 'uninstall.exe'), ['/S']); await attend('retirée', () => !existsSync(EXE) && !demarrage(), 30000);
     return `visible en ${ms}`;
   });
 }

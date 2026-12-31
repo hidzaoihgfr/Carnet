@@ -24,8 +24,8 @@ App Windows de Fnoka : un carnet de souvenirs qui a l'air d'un livre imprimé au
 - `npm run build && npm run preview`, puis `npm run essai` (ou `node essais/livre.mjs "une note"`).
 - `cargo test -p fond --manifest-path src-tauri/Cargo.toml`.
 - Depuis Linux, l'app se vérifie sans se construire : `cargo check --target x86_64-pc-windows-msvc`.
-- `essais/windows/pilote.mjs` conduit la vraie app sur un vrai Windows, à chaque envoi sur `main` (`.github/workflows/essais.yml`). Il laisse des photos.
+- `essais/windows/pilote.mjs` conduit la vraie app sur un vrai Windows, à chaque envoi sur `main` (`.github/workflows/essais.yml`). Il laisse des photos. En trois parties, sur trois machines : `ecrire`, `garder`, `editions`.
 
 ## Mettre en ligne
 1. Changer `version` dans `src-tauri/Cargo.toml` (et `Cargo.lock`), ajouter l'édition dans `NOUVEAUTES.md`.
-2. Envoyer sur `main` un message qui commence par « Publier ». Si tous les essais passent, la page des éditions reçoit `Carnet.exe` et `version.json`, et les carnets installés se mettent à jour quand leur livre est fermé.
+2. Envoyer sur `main` un message qui commence par « Publier ». Si tous les essais passent, la page des éditions reçoit `Carnet.exe` et `version.json`, et les carnets installés se mettent à jour quand leur livre est fermé. La tâche `suivre` le vérifie ensuite avec un vieux carnet installé.

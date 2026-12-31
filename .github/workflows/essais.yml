@@ -43,12 +43,13 @@ jobs:
       - name: Le carnet sur le disque, ses copies, ses éditions
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml -p fond
 
-  # essai : l'édition du moment, avec de quoi l'essayer. suite : la même, plus récente. edition : celle qu'on donne.
+  # essai : l'édition du moment, avec de quoi l'essayer. suite : la même, plus récente.
+  # edition : celle qu'on donne. ancienne : la même, mais d'avant toutes les autres.
   construire:
     strategy:
       fail-fast: false
       matrix:
-        variante: [essai, suite, edition]
+        variante: [essai, suite, edition, ancienne]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -79,9 +80,10 @@ jobs:
           npm ci
           if ($LASTEXITCODE) { exit 1 }
           $avec = @()
-          if ("${{ matrix.variante }}" -ne "edition") { $avec = "--features", "essai" }
-          if ("${{ matrix.variante }}" -eq "suite") {
-            (Get-Content src-tauri/Cargo.toml -Raw) -replace '(?m)^version = "[^"]+"', 'version = "9.9.9"' | Set-Content src-tauri/Cargo.toml -NoNewline
+          if ("${{ matrix.variante }}" -in "essai", "suite") { $avec = "--features", "essai" }
+          $numero = @{ suite = "9.9.9"; ancienne = "0.0.1" }["${{ matrix.variante }}"]
+          if ($numero) {
+            (Get-Content src-tauri/Cargo.toml -Raw) -replace '(?m)^version = "[^"]+"', "version = `"$numero`"" | Set-Content src-tauri/Cargo.toml -NoNewline
           }
           npx tauri build @avec
           if ($LASTEXITCODE) { exit 1 }
@@ -165,3 +167,38 @@ jobs:
           printf '{ "version": "%s", "url": "https://github.com/%s/releases/download/v%s/Carnet.exe", "sha256": "%s" }\n' "$v" "hidzaoihgfr/Carnet" "$v" "$sha" > sortie/version.json
           cat sortie/version.json
           gh release create "v$v" sortie/Carnet.exe sortie/version.json --target "$GITHUB_SHA" --title "Carnet $v" --notes "$notes"
+      # Ce que les carnets installés vont lire, relu de l'extérieur.
+      - name: Relire la page des éditions
+        run: |
+          la="$PWD/sortie/version.json"; cd "$(mktemp -d)"
+          for i in $(seq 12); do
+            curl -sfL -o version.json https://github.com/hidzaoihgfr/Carnet/releases/latest/download/version.json && cmp -s version.json "$la" && break
+            sleep 4
+          done
+          cmp version.json "$la"
+          curl -sfL -o Carnet.exe "$(jq -r .url version.json)"
+          echo "$(jq -r .sha256 version.json)  Carnet.exe" | sha256sum -c
+
+  # Un carnet déjà installé prend-il la nouvelle édition tout seul, depuis la vraie page ? Une panne ici ne se réparerait plus à distance.
+  suivre:
+    needs: publier
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ancienne
+      - name: L'ancienne devient la nouvelle
+        shell: pwsh
+        run: |
+          $v = (curl.exe -sfL "https://github.com/hidzaoihgfr/Carnet/releases/latest/download/version.json" | ConvertFrom-Json).version
+          $cle = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Carnet"
+          Start-Process ./Carnet.exe -ArgumentList "/S" -Wait
+          "installée : $((Get-ItemProperty $cle).DisplayVersion), en ligne : $v"
+          Start-Process "$env:LOCALAPPDATA\Carnet\Carnet.exe" -ArgumentList "--discret"
+          foreach ($i in 1..60) { Start-Sleep 4; if ((Get-ItemProperty $cle).DisplayVersion -eq $v) { break } }
+          Start-Sleep 6
+          Get-Content "$env:APPDATA\app.carnet.livre\journal.txt"
+          $tourne = @(Get-Process Carnet -ErrorAction SilentlyContinue).Count
+          "installée : $((Get-ItemProperty $cle).DisplayVersion), en marche : $tourne"
+          if ((Get-ItemProperty $cle).DisplayVersion -ne $v -or $tourne -ne 1) { exit 1 }
