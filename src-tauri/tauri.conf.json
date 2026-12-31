@@ -2,7 +2,6 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Carnet",
   "mainBinaryName": "Carnet",
-  "version": "1.0.0",
   "identifier": "app.carnet.livre",
   "build": {
     "beforeDevCommand": "npm run dev",

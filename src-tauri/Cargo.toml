@@ -39,7 +39,7 @@ windows = { version = "0.62", features = [
 windows-registry = "0.6"
 
 [features]
-# Essais : une fausse page de mises à jour, un vrai carnet dans un dossier à part. Jamais dans une édition publiée.
+# Essais sous Windows : une fausse page de mises à jour, un dossier choisi d'avance. Jamais dans une édition publiée.
 essai = []
 
 [profile.release]

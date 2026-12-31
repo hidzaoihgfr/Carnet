@@ -55,10 +55,6 @@ pub fn prends<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub fn dossier(app: &AppHandle) -> Result<PathBuf> {
-    #[cfg(feature = "essai")]
-    if let Some(d) = std::env::var_os("CARNET_DOSSIER") {
-        return Ok(d.into());
-    }
     Ok(app.path().app_data_dir()?)
 }
 

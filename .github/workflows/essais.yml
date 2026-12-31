@@ -1,0 +1,163 @@
+name: Essais et édition
+
+# Construit le carnet, essaie chaque geste, puis l'installe, l'ouvre, le coupe et le met à jour sur un vrai Windows.
+# Un envoi nommé « Publier… » le met ensuite en ligne : les carnets installés prennent la nouvelle édition tout seuls.
+on:
+  push:
+    branches: [main]
+    paths-ignore: [README.md, CLAUDE.md]
+permissions:
+  contents: read
+concurrency:
+  group: essais-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gestes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Chaque geste du livre
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          npm run preview > /dev/null &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:4173 && break; sleep 0.25; done
+          CHROME="$(which google-chrome || which chromium)" npm run essai
+
+  fichiers:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Le carnet sur le disque, ses copies, ses éditions
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml -p fond
+
+  # essai : l'édition du moment, avec de quoi l'essayer. suite : la même, plus récente. edition : celle qu'on donne.
+  construire:
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [essai, suite, edition]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Déjà construite ?
+        id: garde
+        uses: actions/cache@v4
+        with:
+          path: sortie
+          key: ${{ matrix.variante }}-${{ hashFiles('index.html', 'note.html', 'package-lock.json', 'vite.config.ts', 'src/**', 'public/**', 'src-tauri/**') }}
+      - uses: actions/setup-node@v4
+        if: steps.garde.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.garde.outputs.cache-hit != 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: steps.garde.outputs.cache-hit != 'true'
+        with:
+          workspaces: src-tauri -> target
+          shared-key: carnet
+          save-if: ${{ matrix.variante == 'edition' }}
+      - name: Construire
+        if: steps.garde.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+          $avec = @()
+          if ("${{ matrix.variante }}" -ne "edition") { $avec = "--features", "essai" }
+          if ("${{ matrix.variante }}" -eq "suite") {
+            (Get-Content src-tauri/Cargo.toml -Raw) -replace '(?m)^version = "[^"]+"', 'version = "9.9.9"' | Set-Content src-tauri/Cargo.toml -NoNewline
+          }
+          npx tauri build @avec
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force sortie | Out-Null
+          Copy-Item src-tauri/target/release/bundle/nsis/*.exe sortie/Carnet.exe
+          Get-Item sortie/Carnet.exe | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variante }}
+          path: sortie/Carnet.exe
+          retention-days: 5
+
+  windows:
+    needs: construire
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: editions
+      - name: Le vrai carnet, de l'installation au retrait
+        shell: pwsh
+        run: |
+          # Laisse piloter la fenêtre (en administrateur, la variable d'environnement est ignorée).
+          $reg = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item $reg -Force | Out-Null
+          Set-ItemProperty $reg "Carnet.exe" "--remote-debugging-port=9222 --remote-allow-origins=*"
+          npm install --no-save --no-package-lock playwright-core 2>&1 | Select-Object -Last 1
+          node essais/windows/pilote.mjs editions
+          exit $LASTEXITCODE
+      # Un programme sans signature, qui s'installe et se met à jour seul, peut inquiéter l'antivirus : autant le savoir ici.
+      - name: Antivirus de Windows
+        if: always()
+        shell: pwsh
+        run: |
+          $av = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (-not (Test-Path $av)) { "absent de cette machine"; exit 0 }
+          & $av -SignatureUpdate | Select-Object -Last 2
+          $dit = & $av -Scan -ScanType 3 -File "$pwd\editions\edition\Carnet.exe" -DisableRemediation | Out-String
+          $dit; "code $LASTEXITCODE"
+          if ($dit -match "LIST OF DETECTED THREATS") { exit 1 } else { exit 0 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photos
+          path: photos/*.jpg
+          retention-days: 5
+      - name: Photos
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem photos/*.jpg | ForEach-Object {
+            $n = $_.BaseName; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { "PHOTO|$n|$_" }
+          }
+
+  publier:
+    needs: [gestes, fichiers, windows]
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Publier')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: edition
+          path: sortie
+      - name: Mettre en ligne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          notes=$(awk -v v="$v" '/^## /{la = index($0, "## " v " | ") == 1; next} la && /^- /' NOUVEAUTES.md)
+          [ -n "$notes" ] || { echo "NOUVEAUTES.md ne dit rien de l'édition $v"; exit 1; }
+          sha=$(sha256sum sortie/Carnet.exe | cut -d' ' -f1)
+          printf '{ "version": "%s", "url": "https://github.com/%s/releases/download/v%s/Carnet.exe", "sha256": "%s" }\n' "$v" "hidzaoihgfr/Carnet" "$v" "$sha" > sortie/version.json
+          cat sortie/version.json
+          gh release create "v$v" sortie/Carnet.exe sortie/version.json --target "$GITHUB_SHA" --title "Carnet $v" --notes "$notes"

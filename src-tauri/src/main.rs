@@ -15,6 +15,14 @@ pub const DISCRET: &str = "--discret";
 pub const NOTE: &str = "--note";
 
 fn main() {
+    #[cfg(feature = "essai")]
+    if let [_, mot, url, vers] = &std::env::args().collect::<Vec<_>>()[..] {
+        // Essais : lire une vraie adresse, comme pour une mise à jour.
+        if mot == "--lire" {
+            let lu = pc::lire_adresse(url, 60 << 20).unwrap_or_else(|e| format!("{e:#}").into_bytes());
+            return std::fs::write(vers, lu).unwrap();
+        }
+    }
     let app = tauri::Builder::default()
         // Un seul carnet à la fois : le relancer, c'est l'ouvrir.
         .plugin(tauri_plugin_single_instance::init(|app, mots, _| {

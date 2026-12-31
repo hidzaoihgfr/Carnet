@@ -4,3 +4,6 @@ target/
 src-tauri/gen/
 *.log
 sortie/
+photos/
+temp/
+editions/
