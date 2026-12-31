@@ -1,0 +1,163 @@
+/* Le livre se mesure en rem : une double page fait 156 rem de large et 82 de haut, quelle que soit la fenêtre. */
+html{font-size:min(calc(100vw/156),calc(100vh/82))}
+html,body{height:100%;margin:0;background:#12100e;overflow:hidden}
+:root{--encre:#161311;--papier:#f0dfb2}
+::selection{background:var(--encre);color:var(--papier)}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;text-align:inherit;background:none;border:0;border-radius:0;padding:0;margin:0;box-sizing:border-box;caret-color:var(--encre)}
+button,label{cursor:pointer}
+textarea{display:block;resize:none;scrollbar-width:none}
+::placeholder{color:inherit;opacity:.66}
+h1,h2,p{margin:0;font-weight:400}
+:focus-visible{outline:1px solid var(--encre);outline-offset:.5rem}
+input:focus-visible,textarea:focus-visible,[contenteditable]:focus-visible{outline:0}
+img{-webkit-user-drag:none;user-select:none}
+
+.livre{position:relative;width:100%;height:100vh;overflow:clip;color:var(--encre);background:#12100e;font-family:'Old Standard TT',Didot,'Bodoni MT',Georgia,'Segoe UI Symbol',serif;font-variant-emoji:text;font-size:1.8rem;line-height:1.36;user-select:none}
+.livre.mesure{position:absolute;left:0;top:0;width:200rem;height:0;visibility:hidden;pointer-events:none;background:none}
+.livre>img,.plein{position:absolute;inset:0;width:100%;height:100%}
+.livre>img.demi{width:50%}.livre>img.demi.d{left:50%}
+.livre>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cote{position:absolute;inset:0}
+.cote.attend *{animation-play-state:paused!important}
+.texte{user-select:text}
+
+/* Une page de 78 rem sur 82, posée au milieu de sa moitié de fenêtre. */
+.page{position:absolute;top:calc(50vh - 41rem);width:78rem;height:82rem;pointer-events:none}
+.page>*{pointer-events:auto}
+.page.g{left:calc(25vw - 39rem)}.page.d{left:calc(75vw - 39rem)}
+.page>*,.a{position:absolute}
+
+/* L'impression : des lettres au bord à peine tremblé, un filet sous ce qui se clique. */
+.imp{filter:url(#encre)}
+.sc{font-variant:small-caps;letter-spacing:.04em}
+sup{font-size:.62em;line-height:0;vertical-align:.52em}
+.main{font-family:'Homemade Apple','Segoe Script',cursive}
+.folio{top:3.5rem;font-size:1.65rem;pointer-events:none}
+.g>.folio{left:8.6rem}.d>.folio{right:8.4rem}
+.tete{top:3.7rem;width:63.2rem;font-size:1.35rem;letter-spacing:.36em;text-indent:.36em;text-align:center;white-space:nowrap}
+.g>.tete{left:8.6rem}.d>.tete{left:6.4rem}
+input.tete{text-indent:0;text-transform:uppercase}input.tete::placeholder{opacity:1}
+.mot{position:relative;display:inline-block}
+.filet{display:block;position:absolute;left:calc(50% - min(1.9rem,50%));right:calc(50% - min(1.9rem,50%));bottom:-.62rem;height:.22rem;background:var(--encre);clip-path:polygon(0 36%,30% 26%,50% 0,70% 26%,100% 36%,100% 64%,70% 74%,50% 100%,30% 74%,0 64%);transition:left .5s cubic-bezier(.2,.7,.2,1),right .5s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.r:hover .filet,.r:focus-visible .filet,.photo:focus-visible+.mot .filet,[aria-pressed="true"] .filet{left:0;right:0}
+.discret .filet{left:50%;right:50%}
+.fleche{display:block;width:2.6rem;height:1.1rem;background:var(--encre);clip-path:polygon(0 42%,62% 42%,52% 0,100% 50%,52% 100%,62% 58%,0 58%)}
+.fleche.inverse{transform:scaleX(-1)}
+.choix{opacity:.7;transition:opacity .4s}.choix:hover,.choix[aria-pressed="true"]{opacity:1}
+.cap{font-size:1.55rem;letter-spacing:.18em;text-indent:.18em;white-space:nowrap}
+.centre{top:76rem;width:26rem;text-align:center}
+.g>.centre{left:27.2rem}.d>.centre{left:25rem}
+.retour,.reclame{top:75.6rem;font-size:1.95rem;font-style:italic;white-space:nowrap}
+.retour{left:8.6rem}.reclame{right:8.4rem;text-align:right}
+
+/* Les images : l'encre, puis ce qui bouge par-dessus. */
+.pl{display:block;position:relative}
+.pl img,.pl canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.voile{display:block;position:absolute;inset:0;animation:revient 3s .1s ease-out both}
+
+/* Le tableau. */
+.lum{display:block;position:absolute;text-align:center;touch-action:none;user-select:none;-webkit-user-drag:none}
+.lum>.filet{left:50%;right:50%;bottom:-1rem}.lum:hover>.filet,.lum:focus-visible>.filet{left:24%;right:24%}
+.lum:focus-visible{outline:0}
+.leg{display:block}
+.planche{margin:.7rem -3rem 0;font-size:1.75rem;line-height:1.25;font-style:italic;text-align:center}
+.vers{font-size:2.3rem;line-height:1.36;font-style:italic;text-align:left}
+.signe{display:block;font-size:1.4rem;letter-spacing:.16em;text-align:right;margin-top:.8rem;line-height:1.4}
+.idee{font-size:1.85rem;line-height:1.36;text-align:center;text-wrap:pretty}
+.billet{font-size:1.76rem;line-height:1.68;text-align:left}
+.recit{font-size:2.9rem;line-height:1.3;font-style:italic;margin:.1rem 0 .7rem}
+.debut{display:block;font-size:1.8rem;line-height:1.36;text-align:justify;hyphens:auto;hyphenate-limit-chars:6 3 3}
+.court .debut{text-align:center;hyphens:manual}
+.papier,.colle{position:absolute;inset:-2.4rem -2.4rem -2.2rem;border:3rem solid transparent;opacity:0;transition:opacity .22s;pointer-events:none}
+.papier{border-image:url(/img/feuillet.webp) 72 fill/3rem}.colle{border-image:url(/img/colle.webp) 72 fill/3rem}
+.colle.pose{opacity:1}
+.coin{position:absolute;right:-1.1rem;bottom:-1.1rem;width:3rem;height:3rem;cursor:nwse-resize;opacity:0;transition:opacity .3s}
+.coin::after{content:'';position:absolute;right:.5rem;bottom:.5rem;width:1.1rem;height:1.1rem;border:solid var(--encre);border-width:0 .16rem .16rem 0}
+.pl:hover>.coin,.coin.tenu{opacity:1}
+.porte{position:fixed;z-index:50;pointer-events:none}
+.porte .papier{opacity:1}.porte .colle{opacity:0}.porte>.filet{left:50%!important;right:50%!important}
+.main-tenue,.main-tenue *{cursor:grabbing!important}
+
+/* Une page ouverte. */
+.titre-moment{left:8.6rem;width:63.2rem;font-size:1.8rem;line-height:1.3;letter-spacing:.22em;text-indent:.22em;text-align:center;text-wrap:balance}
+.date{left:8.6rem;width:63.2rem;font-size:1.8rem;font-style:italic;text-align:center}
+.recto{left:8.6rem;top:8.4rem;width:61.6rem;height:64rem;display:grid;grid-template-columns:44.6rem 14.6rem;column-gap:2.4rem;align-content:center}
+.odeur{font-size:2.6rem;line-height:1.32;font-style:italic;text-wrap:balance;margin:0 0 3.4rem}
+.corps{line-height:1.6;text-wrap:pretty;overflow-wrap:break-word}
+.corps p{text-indent:1.6em}.corps p.premier{text-indent:0}
+.corps.justifie{text-align:justify;hyphens:auto;hyphenate-limit-chars:6 3 3}
+.initiale{float:left;text-indent:0;font-size:5.444em;line-height:.6816;padding:.1817em 0 0}
+.marge{display:flex;flex-direction:column;gap:1.5rem}
+.marge p{font-size:1.76rem;line-height:1.62;transform:rotate(-1.6deg);cursor:text;overflow-wrap:break-word}
+.marge textarea{width:100%;height:3.6rem;font-size:1.76rem;line-height:1.7;overflow:hidden}
+.milieu{left:8.6rem;top:8.4rem;width:59rem;height:63rem;display:flex;flex-direction:column;justify-content:center}
+.dit{overflow-wrap:break-word}
+.dit span.l{display:block}
+.auteur{margin:2.4rem 0 0;text-align:right;font-size:1.5rem;letter-spacing:.18em}
+.source{margin:.3rem 0 0;text-align:right;font-size:1.7rem;font-style:italic}
+
+/* Un texte qui coule de page en page. */
+.flot{position:absolute;column-fill:auto;font-size:2.1rem;line-height:1.5}
+.flot .illustre{break-inside:avoid;text-align:center}
+.chap{font-size:1.4rem;letter-spacing:.28em;text-indent:.28em;text-align:center}
+.chap+input,.nom-histoire{display:block;width:100%;text-align:center;font-style:italic}
+.nom-histoire{margin:.1rem 0 1rem;font-size:3.9rem;line-height:1.2;text-wrap:balance}
+.chap+input{font-size:2.8rem;line-height:1.3;margin:.2rem 0 1.6rem}
+.nouveau-chap{break-before:column;break-inside:avoid;padding-top:6rem}
+.ecrit{outline:0;user-select:text;cursor:text;text-align:justify;hyphens:auto;hyphenate-limit-chars:6 3 3;overflow-wrap:break-word}
+.ecrit p{text-indent:1.6em;min-height:1.5em;orphans:2;widows:2}
+.ecrit p:first-child{text-indent:0}
+.ecrit p[data-vide]:has(>br:only-child)::before,.ecrit p[data-vide]:empty::before{content:attr(data-vide);opacity:.66;pointer-events:none}
+.lettrine>p:first-child::first-letter{float:left;font-size:5.167em;line-height:.671;padding:.1806em 0 0;margin:0 var(--ld,.06em) 0 var(--lg,0)}
+
+/* Une page à écrire. */
+.genres{display:flex;justify-content:space-between;font-style:italic;font-size:1.9rem;margin:0 0 4.6rem}
+.champs{left:9.6rem;top:9.4rem;width:55rem;height:63rem;display:flex;flex-direction:column}
+.champs input{width:100%}
+.champs .titre{font-size:3.2rem;line-height:1.3;font-style:italic;margin:0 0 .5rem}
+.champs .quand{font-size:1.9rem;font-style:italic;margin:0 0 2.4rem}
+.champs .sentait{display:flex;align-items:baseline;gap:.6rem;font-size:2.3rem;font-style:italic;margin:0 0 2.6rem;cursor:text}
+.champs .sentait span{white-space:nowrap}
+.champs textarea{width:100%;min-height:1.55em;max-height:48rem;line-height:1.55;overflow-y:auto}
+.champs .qui{font-size:2rem;text-align:right;margin:1.4rem 0 0}
+.champs .ou{font-size:1.8rem;font-style:italic;text-align:right;margin:.4rem 0 0}
+.timbres{left:8.6rem;top:55.2rem;width:63.2rem;display:flex;justify-content:center;gap:.7rem}
+.timbres .choix{width:11.4rem;text-align:center;font-size:1.7rem;font-style:italic;line-height:1.2;white-space:nowrap}
+.timbres img{display:block;width:8.4rem;height:8.4rem;margin:0 auto .5rem}
+.tourne{top:58.6rem;padding:1rem}
+.sienne{left:8.6rem;top:69.4rem;width:63.2rem;text-align:center;font-style:italic;font-size:1.9rem}
+.photo{position:absolute;opacity:0;width:1px;height:1px}
+
+/* La page de titre. */
+.enseigne{left:6.4rem;width:63.2rem;text-align:center;line-height:1;white-space:nowrap}
+.exlibris{left:6.4rem;width:63.2rem;text-align:center}
+.exlibris input{display:block;width:44rem;margin:.6rem auto 0;text-align:center;font-size:2.6rem;line-height:1.9}
+.petits{left:8.6rem;width:63.2rem;text-align:center;font-size:1.65rem;line-height:1.4;font-style:italic}
+.petits p+p{margin-top:1.35rem}
+.petits button{font-style:italic}
+
+/* La table. */
+.table{font-size:1.9rem;line-height:1.3}
+.table h2{font-size:1.35rem;letter-spacing:.24em;text-indent:.24em;text-align:center;break-after:avoid;break-inside:avoid;padding:1.4rem 0 1rem}
+.ligne{display:flex;align-items:baseline;width:100%;text-align:left;padding:.42rem 0;break-inside:avoid}
+.ligne>.nom{flex:none;max-width:48rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .2em .1em 0}
+.ligne>.points{flex:1;min-width:2rem;overflow:hidden;white-space:nowrap;letter-spacing:.3em;margin:0 .8rem;opacity:.8;direction:rtl}
+.ligne:hover>.nom{text-decoration:underline;text-decoration-thickness:.12rem;text-underline-offset:.35rem}
+.ligne>.extrait{display:block}
+.passage{display:block;font-size:1.55rem;font-style:italic;padding:0 0 .5rem 2.4rem;margin-top:-.2rem;opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Une note, sur une petite feuille arrachée. */
+.feuillet{position:absolute;left:calc(50% - 32rem);top:calc(50% - 25rem);width:64rem;height:46.8rem;transform:rotate(-1.4deg);animation:glisse .7s cubic-bezier(.2,.8,.3,1)}
+.feuillet>*{position:absolute}
+.feuillet textarea{left:7rem;top:14rem;width:50.6rem;height:21rem;font-size:2.4rem;line-height:1.72;user-select:text}
+
+@keyframes revient{from{opacity:.08;filter:blur(1.5rem)}45%{opacity:.75;filter:blur(.6rem)}to{opacity:1;filter:blur(0)}}
+@keyframes mot{from{color:transparent;text-shadow:0 0 .5em rgba(22,19,17,0)}45%{color:transparent;text-shadow:0 0 .28em rgba(22,19,17,.5)}to{text-shadow:0 0 0 rgba(22,19,17,0)}}
+@keyframes monte{from{opacity:0}}
+@keyframes ecrit{from{clip-path:inset(-30% 100% -30% -5%)}to{clip-path:inset(-30% -5% -30% -5%)}}
+@keyframes glisse{from{transform:translateY(70rem) rotate(7deg)}}
+.m{animation:mot 1.7s both}
+.monte{animation:monte 1.6s both}
+.revient{animation:revient 3s ease-out both}
+.ecrire{animation:ecrit 1.3s ease-out both}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}

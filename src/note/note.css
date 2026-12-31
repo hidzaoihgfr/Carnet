@@ -1,0 +1,9 @@
+/* La feuille volante flotte sur le bureau : autour d'elle, rien. */
+html{font-size:calc(100vw/70)}
+html,body,.livre{background:transparent}
+.livre{height:100vh}
+.volante .feuillet{animation:vient .34s cubic-bezier(.2,.8,.3,1)}
+.volante{position:absolute;inset:0;transition:opacity .2s,transform .22s cubic-bezier(.5,0,.8,.4)}
+.volante.rangee{opacity:0;transform:translateY(2rem)}
+.volante.gardee{opacity:0;transform:translateY(-9rem) rotate(2deg) scale(.94)}
+@keyframes vient{from{opacity:0;transform:translateY(5rem) rotate(2.4deg)}}
