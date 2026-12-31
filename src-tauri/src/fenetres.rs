@@ -83,17 +83,21 @@ pub fn montrer_livre(app: &AppHandle) {
 
 /// Le livre finit ses phrases avant de se fermer ; s'il tarde trop, on n'attend plus.
 pub fn fermer_livre(app: &AppHandle) {
+    let n = app.state::<Etat>().fermetures.fetch_add(1, Ordering::SeqCst) + 1;
     if let Some(w) = app.get_webview_window(LIVRE) {
         let _ = w.emit_to(LIVRE, "fermeture", ());
     }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(3500));
-        detruire_livre(&app);
+        if app.state::<Etat>().fermetures.load(Ordering::SeqCst) == n {
+            detruire_livre(&app);
+        }
     });
 }
 
 pub fn detruire_livre(app: &AppHandle) {
+    app.state::<Etat>().fermetures.fetch_add(1, Ordering::SeqCst);
     if let Some(w) = app.get_webview_window(LIVRE) {
         if let Some(c) = cadre(&w) {
             garder_cadre(app, c);
@@ -180,7 +184,10 @@ pub fn note(app: &AppHandle) {
         if !e.note_prete.load(Ordering::SeqCst) {
             e.note_voulue.store(true, Ordering::SeqCst);
             creer_note(&app);
-            return;
+            // Prête à l'instant même ? On continue ; sinon elle viendra d'elle-même.
+            if !e.note_prete.load(Ordering::SeqCst) || !e.note_voulue.swap(false, Ordering::SeqCst) {
+                return;
+            }
         }
         let Some(w) = app.get_webview_window(NOTE) else { return };
         pc::eveiller(&w, true);

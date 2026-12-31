@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
@@ -46,6 +46,8 @@ pub struct Etat {
     pub note_visible: AtomicBool,
     /// On quitte pour de bon : une fois le livre refermé, tout s'arrête.
     pub quitte: AtomicBool,
+    /// Change à chaque fois que le livre se ferme : celui qu'on rouvre aussitôt n'est pas emporté.
+    pub fermetures: AtomicU32,
     pub geste: Mutex<Option<Instant>>,
 }
 
