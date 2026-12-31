@@ -343,10 +343,15 @@ if (partie('editions')) {
     await attend('le programme parti', () => !existsSync(EXE), 30000); await dort(1500);
     assert.equal(demarrage(), undefined); assert.equal(existsSync(RACCOURCI), false); assert.equal(carnet().souvenirs.length, avant);
   });
-  await etape('l’édition à donner', async () => {
-    installe('edition/Carnet.exe'); environ = { CARNET_CHOIX: 'C:\\', CARNET_ANNONCE: 'C:\\' };
-    const ms = await ouvre(); await ici().getByText('dès le matin').first().waitFor(); await dort(2500); await photo('edition');
+  await etape('l’édition à donner, installée à la main', async () => {
+    spawn(join(EDITIONS, 'edition/Carnet.exe'), { stdio: 'ignore' });
+    for (let i = 1; !(await fenetre('Carnet')); i++) {
+      assert.ok(i < 9, 'l’installateur ne finit pas');
+      await dort(1600); await photo(`installation-${i}`); await geste('Suivant'); await dort(400);
+    }
+    await relie(); await ouvre(); await ici().getByText('dès le matin').first().waitFor(); await dort(2500); await photo('edition');
     await feuille(); await dort(400); await geste('Touche', 'Echap'); await rangee();
+    await arrete(); const ms = await ouvre();
     await arrete(); execFileSync(join(MAISON, 'uninstall.exe'), ['/S']); await attend('retirée', () => !existsSync(EXE), 30000);
     return `visible en ${ms}`;
   });

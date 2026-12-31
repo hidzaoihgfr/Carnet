@@ -84,6 +84,11 @@ public static class Pc {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
   /// Un clic sur l'icône près de l'heure, où que Windows l'ait rangée.
   public static string Icone(int message) { return PostMessage(FindWindow("tray_icon_app", null), 6002, IntPtr.Zero, (IntPtr)message) ? "1" : "0"; }
+  /// Le bouton de droite de l'installateur : « Suivant », « Installer », « Fermer ».
+  public static string Suivant() {
+    IntPtr x = IntPtr.Zero; Chaque(delegate(IntPtr h, string t, uint q) { if (x == IntPtr.Zero && t != "Carnet" && t.Contains("Carnet") && Ids().Contains(q) && IsWindowVisible(h)) x = h; });
+    return x != IntPtr.Zero && PostMessage(x, 0x111, (IntPtr)1, IntPtr.Zero) ? "1" : "0";
+  }
   public static string Menu() { var m = FindWindow("#32768", null); return m != IntPtr.Zero && IsWindowVisible(m) ? "1" : "0"; }
   public static string Ecran(int l, int h) {
     var m = new Mode(); m.taille = (short)Marshal.SizeOf(typeof(Mode)); EnumDisplaySettings(null, -1, ref m); m.l = l; m.h = h; m.champs = 0x180000;
