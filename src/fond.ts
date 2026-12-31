@@ -6,8 +6,8 @@ export interface Ouverture {
   carnet: Carnet;
   brouillons: Record<string, Brouillon>;
   reglages: Reglages;
-  /** Le carnet n'a pas pu être relu en entier : une copie de secours a pris sa place. */
-  secours?: string;
+  /** Le carnet n'a pas pu être relu : le nom de la copie qui a pris sa place, vide si aucune ne s'ouvrait. */
+  secours?: string | null;
 }
 
 /** Ce qui se passe hors du livre : les fichiers, Windows, la feuille volante. */
@@ -25,7 +25,8 @@ export interface Fond {
   dossier(): Promise<void>;
   /** Tout le carnet en simples fichiers. Rend le nom du dossier, ou rien si on a renoncé. */
   copier(): Promise<string | null>;
-  reprendre(): Promise<Carnet | null>;
+  /** Le carnet, enrichi d'une copie, et le nombre de pages revenues. Rien si on a renoncé. */
+  reprendre(): Promise<{ carnet: Carnet; pages: number } | null>;
   pret(): Promise<void>;
   fermer(): Promise<void>;
   pleinEcran(): Promise<void>;
@@ -65,7 +66,7 @@ class FondWindows implements Fond {
   regler = (r: { raccourci?: string; demarrage?: boolean }) => invoke<Reglages>('regler', { reglages: r });
   dossier = () => invoke<void>('dossier');
   copier = () => this.enFile(() => invoke<string | null>('copier'));
-  reprendre = () => this.enFile(() => invoke<Carnet | null>('reprendre'));
+  reprendre = () => this.enFile(() => invoke<{ carnet: Carnet; pages: number } | null>('reprendre'));
   pret = () => invoke<void>('pret');
   fermer = () => this.enFile(() => invoke<void>('fermer'));
   pleinEcran = () => invoke<void>('plein_ecran');

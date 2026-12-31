@@ -113,6 +113,31 @@ essai('une note', { carnet: CARNET }, async (l) => {
   const d = await l.trouve('dehors'); assert.equal(d.k, 'idee'); assert.equal(d.b, 'venue de dehors');
 });
 
+essai('fermer pendant qu’on écrit', { carnet: CARNET }, async (l) => {
+  const reste = () => l.page.evaluate(async () => { await window.fond.quitte(); return JSON.parse(sessionStorage.getItem('brouillons')); });
+  await l.clic('GARDER UN MOMENT'); await l.page.keyboard.type('Le puits');
+  assert.equal((await reste()).neuf.t, 'Le puits');
+  await l.clic('Retour'); await l.clic('ÉCRIRE UNE NOTE'); await l.page.keyboard.type('la margelle');
+  const r = await reste(); assert.equal(r.note.b, 'la margelle'); assert.equal(r.neuf.t, 'Le puits');
+  await l.page.reload(); await l.page.waitForFunction(() => document.documentElement.dataset.pret);
+  await l.clic('ÉCRIRE UNE NOTE'); assert.equal(await l.page.getByLabel('Note').inputValue(), 'la margelle');
+  await l.page.keyboard.press('Enter'); await l.dort(60); await l.calme();
+  assert.equal((await l.dernier()).b, 'la margelle'); assert.equal((await reste()).note, undefined);
+});
+
+essai('reprendre une copie', { carnet: VIDE }, async (l) => {
+  const rend = (c) => l.page.evaluate((q) => { window.fond.copie = q === 'rate' ? "ce n'est pas un carnet" : q && { carnet: q, pages: q.souvenirs.length }; }, c);
+  await rend(null); await l.clic('Reprendre une copie'); assert.equal((await l.vue()).k, 'titre');
+  await rend('rate'); await l.clic('Reprendre une copie'); await l.ici.getByText('Ce n’est pas un carnet').waitFor();
+  await rend(CARNET); await l.clic('Ce n’est pas un carnet'); await l.page.waitForFunction(() => window.livre.vue.k === 'table'); await l.calme();
+  assert.match(await l.ici.innerText(), /Le moulin/);
+});
+
+essai('un carnet abîmé', { carnet: CARNET, secours: '2026-12-30' }, async (l) => {
+  await l.page.getByRole('alert').getByText('Le carnet était abîmé : voici sa copie du 30 décembre.').waitFor();
+  await l.va({ k: 'titre' }); assert.equal(await l.page.getByRole('alert').count(), 0);
+});
+
 essai('prendre et poser', { carnet: CARNET }, async (l) => {
   await l.va({ k: 'mur', n: 0 });
   const s = l.page.mouse, a = await boite(l, 'jeu');

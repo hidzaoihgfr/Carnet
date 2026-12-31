@@ -8,7 +8,7 @@
     "types": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "essai": "node essais/tout.mjs",
+    "essai": "node essais/livre.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

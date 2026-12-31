@@ -6,4 +6,7 @@ html,body,.livre{background:transparent}
 .volante{position:absolute;inset:0;transition:opacity .2s,transform .22s cubic-bezier(.5,0,.8,.4)}
 .volante.rangee{opacity:0;transform:translateY(2rem)}
 .volante.gardee{opacity:0;transform:translateY(-9rem) rotate(2deg) scale(.94)}
+/* Pas gardée : elle secoue la tête. */
+.volante.refusee{animation:non .45s}
+@keyframes non{25%,75%{transform:translateX(-1.2rem)}50%{transform:translateX(1.2rem)}}
 @keyframes vient{from{opacity:0;transform:translateY(5rem) rotate(2.4deg)}}

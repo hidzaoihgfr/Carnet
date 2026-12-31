@@ -5,7 +5,7 @@ import type { Fond, Ouverture } from '../fond';
 import { adresse, GRAVURES, tirage } from '../gravures';
 import { nouvelId, unite } from '../outils';
 import { placer, posee } from '../place';
-import { cielDe, titre } from '../textes';
+import { cielDe, jour, titre } from '../textes';
 import type { Brouillon, Carnet, Reglages, Souvenir, Vue } from '../types';
 import type { Prise } from './tenir';
 import { auBout } from './Histoire';
@@ -31,6 +31,7 @@ export interface Lien { vue: Vue; texte: string }
 const cle = (v: Vue) => (v.k === 'mur' ? `mur ${v.n}` : v.k === 'ouvert' ? `ouvert ${v.id}` : v.k === 'neuf' ? `neuf ${v.id ?? ''}` : v.k);
 const feuillet = (v: Vue) => ('f' in v ? v.f : 0);
 const DANS_UN_CHAMP = 'input,textarea,[contenteditable="true"]';
+const DISQUE = 'Rien ne s’écrit plus sur le disque : est-il plein ?';
 
 export class Livre extends Component<Props, Etat> {
   readonly fond: Fond;
@@ -61,13 +62,14 @@ export class Livre extends Component<Props, Etat> {
   /** Une image déposée ou collée, que la page à écrire viendra prendre. */
   imageEnAttente: File | null = null;
   recoit: ((f: File) => void) | null = null;
-  /** Une note refermée sans être gardée : elle sera encore là. */
-  noteCommencee = '';
+  /** Ce que la page à écrire a encore à garder, si le livre se ferme. */
+  finit: (() => void) | null = null;
 
   private tours = 0;
   private avance = 0;
   private reveil = 0;
   private tremble = 0;
+  private bientot = 0;
   private molette = 0;
   private mq = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -81,7 +83,14 @@ export class Livre extends Component<Props, Etat> {
     this.encre.occupe = () => this.pris;
     this.range();
     this.mur = this.dernier();
-    this.state = { sp: [this.vivants().length ? { k: 'mur', n: this.mur } : { k: 'titre' }, null], ici: 0, sens: 0, note: false, souci: '', rev: 0 };
+    this.state = { sp: [this.vivants().length ? { k: 'mur', n: this.mur } : { k: 'titre' }, null], ici: 0, sens: 0, note: false, souci: this.abime(p.depart.secours), rev: 0 };
+  }
+
+  private abime(copie?: string | null) {
+    if (copie === undefined || copie === null) return '';
+    if (!copie) return 'Le carnet était abîmé, et aucune copie ne s’ouvre. Il est resté dans son dossier.';
+    const j = jour(`${copie}T12:00:00`);
+    return `Le carnet était abîmé : voici ${j ? `sa copie du ${j}` : 'sa dernière bonne copie'}.`;
   }
 
   componentDidMount() {
@@ -92,7 +101,11 @@ export class Livre extends Component<Props, Etat> {
     addEventListener('dragover', this.survole);
     addEventListener('drop', this.depose);
     this.fond.surNote((s) => this.accueille(s));
-    this.fond.surFermeture(async () => { (document.activeElement as HTMLElement | null)?.blur(); });
+    this.fond.surFermeture(async () => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      this.finit?.();
+      this.gardeCommencee();
+    });
     void this.feuille.prepare();
     this.encre.repos(this.cote[0]);
     this.encre.encrer(this.cote[0], 500, 2600);
@@ -145,8 +158,8 @@ export class Livre extends Component<Props, Etat> {
 
   private ecrit(s: Souvenir[]) {
     this.fond.poser(s).then(
-      () => { if (this.state?.souci) this.setState({ souci: '' }); },
-      () => this.setState({ souci: 'Rien ne s’écrit plus sur le disque : est-il plein ?' }),
+      () => { if (this.state?.souci === DISQUE) this.setState({ souci: '' }); },
+      () => this.setState({ souci: DISQUE }),
     );
   }
 
@@ -162,6 +175,20 @@ export class Livre extends Component<Props, Etat> {
 
   brouillon(id: string, b: Brouillon | null) {
     if (b) this.attente[id] = b; else delete this.attente[id];
+    void this.fond.brouillons(this.attente).catch(() => undefined);
+  }
+
+  /** Une note refermée sans être gardée sera encore là, même demain. */
+  get noteCommencee() { return this.attente.note?.b ?? ''; }
+  commence(texte: string) {
+    if (texte.trim()) this.attente.note = { k: 'note', t: '', d: '', s: '', b: texte, auteur: '', source: '', img: '' }; else delete this.attente.note;
+    clearTimeout(this.bientot);
+    this.bientot = window.setTimeout(() => this.gardeCommencee(), 600);
+  }
+  gardeCommencee() {
+    if (!this.bientot) return;
+    clearTimeout(this.bientot);
+    this.bientot = 0;
     void this.fond.brouillons(this.attente).catch(() => undefined);
   }
 
@@ -230,19 +257,22 @@ export class Livre extends Component<Props, Etat> {
   }
 
   async change(r: { raccourci?: string; demarrage?: boolean }) {
-    this.reglages = await this.fond.regler(r);
+    this.reglages = await this.fond.regler(r).catch(() => this.reglages);
     void this.redessine();
   }
 
-  /** Un autre carnet, copié plus tôt ou venu d'un autre PC, rejoint celui-ci. */
-  async reprend() {
-    const c = await this.fond.reprendre().catch(() => null);
-    if (!c) return;
-    this.carnet = c;
+  /** Un autre carnet, copié plus tôt ou venu d'un autre PC, rejoint celui-ci. Rend ce qu'il y a à dire. */
+  async reprend(): Promise<string> {
+    const r = await this.fond.reprendre().catch((e: unknown) => String(e));
+    if (!r) return '';
+    if (typeof r === 'string') return r;
+    this.carnet = r.carnet;
     this.range();
     this.mur = this.dernier();
     await this.redessine();
-    if (this.vivants().length) await this.va({ k: 'mur', n: this.mur });
+    if (!r.pages) return 'Tout y était déjà';
+    await this.va({ k: 'table', f: 0 });
+    return '';
   }
 
   /* ---- Tourner les pages ---- */
@@ -329,7 +359,7 @@ export class Livre extends Component<Props, Etat> {
     if (this.arrachee && !(vue.k === 'mur' && (this.trouve(this.arrachee)?.p ?? -9) >> 1 === vue.n)) this.arrachee = '';
     const sp: Etat['sp'] = [...this.state.sp];
     sp[b] = vue;
-    await this.pose({ sp, note: false });
+    await this.pose({ sp, note: false, souci: this.state.souci === DISQUE ? DISQUE : '' });
     const el = this.cote[b]!;
     this.avant(el, vue);
     await this.pretes(el);

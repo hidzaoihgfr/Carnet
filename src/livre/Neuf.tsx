@@ -30,7 +30,10 @@ export function Neuf({ l, vue }: { l: Livre; vue: Extract<Vue, { k: 'neuf' }> })
   // Rien ne se perd : ce qui est écrit ici est gardé au fur et à mesure.
   const garde = () => { if (!fini.current) l.brouillon(cle, rempli(dernier.current) && (!m || JSON.stringify(dernier.current) !== JSON.stringify(depuis(m))) ? dernier.current : null); };
   useEffect(() => { clearTimeout(minuteur.current); minuteur.current = window.setTimeout(garde, 600); }, [v]);
-  useEffect(() => () => { clearTimeout(minuteur.current); garde(); }, []);
+  useEffect(() => {
+    l.finit = garde;
+    return () => { clearTimeout(minuteur.current); garde(); if (l.finit === garde) l.finit = null; };
+  }, []);
 
   const recoit = async (f: File) => {
     if (dernier.current.k !== 'moment' && dernier.current.k !== 'histoire') change({ k: 'moment' });

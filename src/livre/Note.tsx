@@ -29,11 +29,10 @@ export function Feuillet({ garde, ferme, brouillon = '', change }: { garde: (t: 
 }
 
 export function NoteCollee({ l }: { l: Livre }) {
-  const texte = useRef(l.noteCommencee);
-  const ferme = () => { l.noteCommencee = texte.current; void l.pose({ note: false }); };
+  const ferme = () => { l.gardeCommencee(); void l.pose({ note: false }); };
   return (
     <div className="plein" style={{ zIndex: 60 }} onPointerDown={(e) => { if (e.target === e.currentTarget) ferme(); }}>
-      <Feuillet brouillon={l.noteCommencee} change={(t) => { texte.current = t; }} ferme={ferme} garde={(t) => { l.noteCommencee = ''; l.gardeNote(t); }} />
+      <Feuillet brouillon={l.noteCommencee} change={(t) => l.commence(t)} ferme={ferme} garde={(t) => { l.commence(''); l.gardeCommencee(); l.gardeNote(t); }} />
     </div>
   );
 }

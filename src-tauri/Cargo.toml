@@ -1,0 +1,49 @@
+[package]
+name = "carnet"
+version = "1.0.0"
+description = "Un carnet pour les moments, les phrases, les histoires et les idées"
+authors = ["Carnet"]
+edition = "2021"
+publish = false
+
+[workspace]
+members = ["fond"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+fond = { path = "fond" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Foundation",
+  "Graphics_Imaging",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Networking_WinHttp",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-registry = "0.6"
+
+[features]
+# Essais : une fausse page de mises à jour, un vrai carnet dans un dossier à part. Jamais dans une édition publiée.
+essai = []
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -38,7 +38,7 @@ export function Titre({ l }: { l: Livre }) {
 }
 
 function PetitesLignes({ l }: { l: Livre }) {
-  const r = l.reglages, [prend, ecoute] = useState(false), [copie, dit] = useState('');
+  const r = l.reglages, [prend, ecoute] = useState(false), [copie, dit] = useState(''), [reprise, repond] = useState('');
   useEffect(() => {
     if (!prend) return;
     const touche = (e: KeyboardEvent) => {
@@ -61,10 +61,10 @@ function PetitesLignes({ l }: { l: Livre }) {
   return (
     <div className="petits imp" style={{ top: '61.8rem' }}>
       <p>Une note, partout : <Mot onClick={() => ecoute(true)}>{prend ? 'appuie sur les touches' : lisible(r.raccourci) || 'choisir un raccourci'}</Mot>{!prend && r.raccourci && !r.repond && ' (déjà pris par une autre app)'}</p>
-      <p>S’ouvre avec Windows : <Mot onClick={() => void l.change({ demarrage: !r.demarrage })}>{r.demarrage ? 'oui' : 'non'}</Mot></p>
+      <p>Démarre avec Windows : <Mot onClick={() => void l.change({ demarrage: !r.demarrage })}>{r.demarrage ? 'oui' : 'non'}</Mot></p>
       <p>
         <Mot onClick={() => void l.fond.copier().then((n) => { if (n) dit(n); }).catch(() => dit('!'))}>{copie === '!' ? 'La copie n’a pas pu se faire' : copie ? 'Copie faite' : 'Faire une copie'}</Mot>{point}
-        <Mot onClick={() => void l.reprend()}>Reprendre une copie</Mot>{point}
+        <Mot onClick={() => void l.reprend().then(repond)}>{reprise ? `${reprise[0].toLocaleUpperCase('fr')}${reprise.slice(1).replace(/'/g, '’')}` : 'Reprendre une copie'}</Mot>{point}
         <Mot onClick={() => void l.fond.dossier()}>Ouvrir le dossier</Mot>
       </p>
       <p style={{ fontSize: '1.4rem' }}>édition {r.version.replace(/\.0$/, '')}</p>

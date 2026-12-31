@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Carnet",
+  "mainBinaryName": "Carnet",
+  "version": "1.0.0",
+  "identifier": "app.carnet.livre",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1421",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://images.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost; script-src 'self'; worker-src 'self' blob:",
+      "capabilities": [
+        "carnet"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "Carnet",
+    "category": "Productivity",
+    "shortDescription": "Un carnet de souvenirs",
+    "longDescription": "Un vieux livre pour garder des moments, des phrases, des histoires et des idées.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "languages": [
+          "French"
+        ],
+        "displayLanguageSelector": false,
+        "sidebarImage": "icons/cote.bmp"
+      }
+    }
+  }
+}

@@ -27,6 +27,9 @@ img{-webkit-user-drag:none;user-select:none}
 .page.g{left:calc(25vw - 39rem)}.page.d{left:calc(75vw - 39rem)}
 .page>*,.a{position:absolute}
 
+/* Rien n'a pu s'ouvrir. */
+.ferme{position:absolute;inset:0;display:grid;place-content:center;color:#b8a886;font:italic 2.2rem/1.6 'Old Standard TT',Georgia,serif;text-align:center}
+
 /* L'impression : des lettres au bord à peine tremblé, un filet sous ce qui se clique. */
 .imp{filter:url(#encre)}
 .sc{font-variant:small-caps;letter-spacing:.04em}

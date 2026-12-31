@@ -16,18 +16,19 @@ export const navigateur = async () => (nav ??= await chromium.launch({
 }));
 export const ferme = async () => { await nav?.close(); nav = undefined; };
 
-export async function ouvre({ w = 1440, h = 900, dpr = 1, carnet, brouillons, calme = false, page: adresse = '/', url = 'http://localhost:4173' } = {}) {
+export async function ouvre({ w = 1440, h = 900, dpr = 1, carnet, brouillons, secours, calme = false, page: adresse = '/', url = 'http://localhost:4173' } = {}) {
   const ctx = await (await navigateur()).newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, locale: 'fr-FR', timezoneId: 'Europe/Paris', reducedMotion: calme ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage(), erreurs = [];
   page.setDefaultTimeout(8000);
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) erreurs.push(m.text()); });
   page.on('pageerror', (e) => erreurs.push(e.stack ?? String(e)));
-  if (carnet || brouillons) await page.addInitScript(([c, b]) => {
+  if (carnet || brouillons) await page.addInitScript(([c, b, s]) => {
     if (sessionStorage.getItem('pose')) return;
     sessionStorage.setItem('pose', '1');
     if (c) sessionStorage.setItem('carnet', JSON.stringify(c));
     if (b) sessionStorage.setItem('brouillons', JSON.stringify(b));
-  }, [carnet, brouillons]);
+    if (s) sessionStorage.setItem('secours', s);
+  }, [carnet, brouillons, secours]);
   await page.goto(url + adresse);
   if (adresse === '/') await page.waitForFunction(() => document.documentElement.dataset.pret);
   const ici = page.locator('.cote:not(.attend)');

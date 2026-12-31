@@ -19,7 +19,7 @@ export class FondEssai implements Fond {
 
   async ouvrir(): Promise<Ouverture> {
     const carnet = this.lit<Carnet>('carnet', { version: 1, cree: new Date().toISOString(), souvenirs: [] });
-    return { carnet, brouillons: this.lit('brouillons', {}), reglages: this.r };
+    return { carnet, brouillons: this.lit('brouillons', {}), reglages: this.r, secours: sessionStorage.getItem('secours') };
   }
   async poser(s: Souvenir[]) {
     const c = (await this.ouvrir()).carnet;
@@ -43,12 +43,16 @@ export class FondEssai implements Fond {
   async regler(r: { raccourci?: string; demarrage?: boolean }) { this.r = { ...this.r, ...r }; return this.r; }
   async dossier() { this.journal.push('dossier'); }
   async copier() { this.journal.push('copier'); return 'Carnet, 31 décembre 2026'; }
-  async reprendre() { return null; }
+  /** Pour les essais : la copie qu'on choisirait. */
+  copie: { carnet: Carnet; pages: number } | null | string = null;
+  reprendre() { return typeof this.copie === 'string' ? Promise.reject(this.copie) : Promise.resolve(this.copie); }
   async pret() { document.documentElement.dataset.pret = '1'; }
   async fermer() { this.journal.push('fermer'); }
   async pleinEcran() { this.journal.push('plein écran'); }
   surNote(f: (s: Souvenir) => void) { this.note = f; }
-  surFermeture() { /* un onglet se ferme sans prévenir */ }
+  surFermeture(f: () => Promise<void>) { this.quitte = f; }
+  /** Pour les essais : la fenêtre qui se ferme. */
+  quitte: () => Promise<void> = async () => undefined;
   /** Pour les essais : une note qui arrive d'ailleurs. */
   arrive(s: Souvenir) { this.note?.(s); }
 }

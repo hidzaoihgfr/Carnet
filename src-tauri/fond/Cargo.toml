@@ -1,0 +1,16 @@
+[package]
+name = "fond"
+version = "1.0.0"
+description = "Ce que le carnet garde : ses pages, ses images, ses copies. Sans Windows ni fenêtre, pour s'essayer partout."
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
