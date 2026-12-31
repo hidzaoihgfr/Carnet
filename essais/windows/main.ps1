@@ -32,6 +32,9 @@ public static class Pc {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string n, int i, ref Mode m);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettings(ref Mode m, int f);
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr d);
+  [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr d, int x, int y);
 
   static void Chaque(Action<IntPtr, string, uint> f) {
     EnumWindows(delegate(IntPtr h, IntPtr p) { var s = new StringBuilder(200); GetWindowText(h, s, 200); uint q; GetWindowThreadProcessId(h, out q); f(h, s.ToString(), q); return true; }, IntPtr.Zero);
@@ -66,6 +69,9 @@ public static class Pc {
   public static string Souris(int x, int y) { SetCursorPos(x, y); return "1"; }
   public static string Ferme(string titre) { return PostMessage(Celle(titre), 0x10, IntPtr.Zero, IntPtr.Zero) ? "1" : "0"; }
   public static string Place(string titre, int x, int y, int l, int h) { var f = Celle(titre); ShowWindow(f, 9); return SetWindowPos(f, IntPtr.Zero, x, y, l, h, 4) ? "1" : "0"; }
+  public static string Grand(string titre) { ShowWindow(Celle(titre), 3); return "1"; }
+  /// La lumière d'un point de l'écran, de 0 à 255.
+  public static string Clair(int x, int y) { var d = GetDC(IntPtr.Zero); uint c = GetPixel(d, x, y); ReleaseDC(IntPtr.Zero, d); return (((c & 255) + (c >> 8 & 255) + (c >> 16 & 255)) / 3).ToString(); }
   /// Le poids du carnet : lui, puis lui et ses pages ; et le temps de calcul depuis son lancement.
   public static string Poids() {
     long lui = 0, tout = 0; double cpu = 0; int n = 0;

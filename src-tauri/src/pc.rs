@@ -74,6 +74,21 @@ mod vrai {
         16 * unsafe { GetDpiForSystem() }.max(96) / 96
     }
 
+    /// Montre une fenêtre du carnet pendant que Tauri la prépare encore : lui ne répond pas avant d'avoir fini.
+    pub fn montrer_tot(titre: &str) {
+        let (titre, mut h, mut a_qui) = (HSTRING::from(titre), None, 0);
+        unsafe {
+            while let Ok(f) = FindWindowExW(None, h, None, &titre) {
+                h = Some(f);
+                GetWindowThreadProcessId(f, Some(&mut a_qui));
+                if a_qui == std::process::id() {
+                    let _ = ShowWindowAsync(f, SW_SHOW);
+                    let _ = SetForegroundWindow(f);
+                }
+            }
+        }
+    }
+
     /// Endort une fenêtre cachée, ou la réveille.
     pub fn eveiller(w: &WebviewWindow, oui: bool) {
         let _ = w.with_webview(move |v| unsafe {

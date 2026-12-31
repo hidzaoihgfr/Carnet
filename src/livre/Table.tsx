@@ -41,7 +41,7 @@ export function Table({ l, vue }: { l: Livre; vue: Extract<Vue, { k: 'table' }> 
       <Flot l={l} id="table" f={vue.f} col={COLONNES} depart="gauche" classe="table">
         <input
           data-cherche data-premier={vue.cherche ? '' : undefined} aria-label="Chercher" placeholder="Chercher un mot…" value={cherche} spellCheck={false} autoComplete="off"
-          onChange={(e) => change(e.target.value)} style={{ display: 'block', width: '100%', textAlign: 'center', fontStyle: 'italic', fontSize: '2.3rem', lineHeight: 1.5, margin: '0 0 .6rem' }}
+          onChange={(e) => change(e.target.value)}
         />
         {!pages.length && !parties.length && q && <p style={{ textAlign: 'center', fontStyle: 'italic', marginTop: '3rem' }}>Rien, à ce mot.</p>}
         {pages.map((p) => (

@@ -49,6 +49,8 @@ pub struct Etat {
     /// Change à chaque fois que le livre se ferme : celui qu'on rouvre aussitôt n'est pas emporté.
     pub fermetures: AtomicU32,
     pub geste: Mutex<Option<Instant>>,
+    /// Une seule fenêtre se crée à la fois : Tauri ne connaît la nouvelle qu'une fois finie, parfois des secondes plus tard.
+    pub creation: Mutex<()>,
     /// Quand on a demandé le livre, tant qu'il n'est pas là.
     pub ouverture: Mutex<Option<Instant>>,
 }

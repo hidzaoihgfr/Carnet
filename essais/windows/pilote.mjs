@@ -41,6 +41,7 @@ const geste = (quoi, ...avec) => (tour = tour.catch(() => undefined).then(async 
   return JSON.parse(r.slice(1));
 }));
 const fenetre = async (titre) => (await geste('Fenetres')).find((f) => f.titre === titre && f.visible);
+const uneSeule = async (titre) => assert.equal((await geste('Fenetres')).filter((f) => f.titre === titre).length, 1, `une seule fenêtre « ${titre} »`);
 let photos = 0;
 const photo = (nom) => geste('Photo', join(PHOTOS, `${PARTIE || 'tout'}-${String(++photos).padStart(2, '0')}-${nom}.jpg`), 1280);
 
@@ -64,19 +65,21 @@ const ici = () => livre.locator('.cote:not(.attend)');
 /** La page a fini de se tourner. */
 const calme = () => livre.waitForFunction(() => [...document.querySelectorAll('.cote')].filter((c) => c.childElementCount).length === 1).then(() => dort(120));
 const clic = async (t) => { await ici().getByText(t, { exact: true }).first().click(); await dort(60); await calme(); };
-/** Ouvre le livre et attend de le voir. Rend le temps que ça a pris. */
+/** Ouvre le livre et attend de le voir. Rend le temps que ça a pris : sa fenêtre, puis le papier. */
 async function ouvre(...mots) {
   const t = maintenant(), neuf = !(await poids()).n;
   lance(...mots);
   await attend('le livre', () => fenetre('Carnet'), 45000);
   const ms = maintenant() - t;
+  await attend('le papier', async () => { const f = await fenetre('Carnet'); return f && (await geste('Clair', Math.round(f.x + f.l * 0.1), Math.round(f.y + f.h / 2))) > 100; }, 45000);
+  const papier = maintenant() - t;
   if (neuf) await relie();
   livre = await page('/');
   livre.setDefaultTimeout(12000);
   livre.on('pageerror', (e) => console.log('  erreur dans le livre :', e.stack ?? e));
   livre.on('console', (m) => { if (m.type() === 'error') console.log('  console :', m.text()); });
   await ici().waitFor();
-  return ms;
+  return `${ms} ms, sa page en ${papier} ms`;
 }
 async function arrete() {
   await nav?.close().catch(() => undefined);
@@ -121,12 +124,14 @@ const rangee = () => attend('la petite feuille rangée', async () => !(await fen
 
 if (partie('ecrire')) {
   await etape('premier lancement', async () => {
-    const ms = await ouvre();
+    // Rien ne vient tout de suite ? On clique une deuxième fois.
+    setTimeout(() => lance(), 700);
+    const ms = await ouvre(); await uneSeule('Carnet');
     await ici().getByText('Commencer', { exact: true }).waitFor();
     const f = await fenetre('Carnet');
     await dort(3500); await photo('premier-lancement');
     assert.ok(f.devant, 'le livre est devant');
-    return `visible en ${ms} ms, ${f.l} × ${f.h}${f.plein ? ', toute la place' : ''}`;
+    return `visible en ${ms}, ${f.l} × ${f.h}${f.plein ? ', toute la place' : ''}`;
   });
   await etape('démarre avec Windows', async () => {
     assert.equal(demarrage(), `"${EXE}" --discret`);
@@ -224,7 +229,7 @@ if (partie('garder')) {
     const trous = await ici().locator('img').evaluateAll((L) => L.filter((i) => i.complete && !i.naturalWidth).map((i) => i.src)); assert.deepEqual(trous, []);
   });
   await etape('fermer pendant qu’on écrit', async () => {
-    await clic('GARDER UN MOMENT'); await livre.keyboard.type('Le puits');
+    await clic('Retour'); await clic('GARDER UN MOMENT'); await livre.keyboard.type('Le puits');
     const ms = await fermeLeLivre();
     assert.equal(lit('brouillons.json').neuf.t, 'Le puits');
     assert.equal((await poids()).n, 1, 'le carnet reste près de l’heure');
@@ -237,16 +242,22 @@ if (partie('garder')) {
   });
   await etape('rouvrir : tout attend', async () => {
     const ms = await ouvre();
-    assert.equal((await poids()).n, 1, 'un seul carnet');
+    await attend('un seul carnet', async () => (await poids()).n === 1);
     await clic('GARDER UN MOMENT');
     assert.equal(await ici().getByPlaceholder('Un titre').inputValue(), 'Le puits');
-    return `visible en ${ms} ms`;
+    return `visible en ${ms}`;
   });
   await etape('la fenêtre revient où elle était', async () => {
     await geste('Place', 'Carnet', 140, 40, 1300, 860); await dort(500);
     const a = await fenetre('Carnet'); await fermeLeLivre(); await ouvre(); await dort(300); const b = await fenetre('Carnet');
     for (const k of ['x', 'y', 'l', 'h']) assert.ok(Math.abs(a[k] - b[k]) <= 2, JSON.stringify([a, b]));
     return `${b.l} × ${b.h}`;
+  });
+  await etape('agrandie, elle revient agrandie', async () => {
+    await geste('Grand', 'Carnet'); await dort(500); await fermeLeLivre(); const ms = await ouvre(); await dort(300); await photo('agrandie');
+    const f = await fenetre('Carnet'); assert.ok(f.plein && f.devant, JSON.stringify(f));
+    await geste('Place', 'Carnet', 140, 40, 1300, 860); await attend('comme avant', async () => (await fenetre('Carnet')).l === 1300);
+    return `visible en ${ms}`;
   });
   await etape('le plein écran', async () => {
     await geste('Touche', 'F11'); await attend('toute la place', async () => { const f = await fenetre('Carnet'); return f.l === 1920 && f.h === 1080 && f.x === 0; });
@@ -259,7 +270,8 @@ if (partie('garder')) {
     const ms = await ouvre(); await dort(300);
     assert.equal(carnet().souvenirs.length, avant); await clic('GARDER UN MOMENT');
     assert.equal(await ici().getByPlaceholder('Un titre').inputValue(), 'La margelle du puits');
-    return `à froid, visible en ${ms} ms`;
+    await clic('GARDER'); await attend('sur le disque', () => carnet().souvenirs.length === avant + 1);
+    return `à froid, visible en ${ms}`;
   });
   await etape('un carnet abîmé', async () => {
     const n = carnet().souvenirs.length; await arrete();
@@ -297,7 +309,7 @@ if (partie('editions')) {
     await dort(500); lance('--discret'); await dort(9000);
     assert.equal(await fenetre('Carnet'), undefined, 'le livre ne s’ouvre pas'); assert.equal((await poids()).n, 1);
     // La petite feuille n'est pas encore prête : elle vient quand même.
-    const ms = await feuille(); await dort(900); await geste('Tape', 'dès le matin'); await dort(200); await geste('Touche', 'Entree'); await rangee();
+    const ms = await feuille(); await uneSeule('Note'); await dort(900); await photo('des-le-matin'); await geste('Tape', 'dès le matin'); await dort(200); await geste('Touche', 'Entree'); await rangee();
     await attend('sur le disque', () => carnet().souvenirs.some((s) => s.b === 'dès le matin'));
     return `première feuille en ${ms} ms`;
   });
@@ -336,7 +348,7 @@ if (partie('editions')) {
     const ms = await ouvre(); await ici().getByText('dès le matin').first().waitFor(); await dort(2500); await photo('edition');
     await feuille(); await dort(400); await geste('Touche', 'Echap'); await rangee();
     await arrete(); execFileSync(join(MAISON, 'uninstall.exe'), ['/S']); await attend('retirée', () => !existsSync(EXE), 30000);
-    return `${installee() ?? ''} visible en ${ms} ms`;
+    return `visible en ${ms}`;
   });
 }
 

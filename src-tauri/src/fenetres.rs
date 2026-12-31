@@ -13,66 +13,83 @@ pub const CUIR: (u8, u8, u8) = (0x12, 0x10, 0x0e);
 /// La feuille et l'air qu'il lui faut autour, en points d'écran.
 const FEUILLE: (f64, f64) = (700., 560.);
 
+/// Au-delà, la fenêtre se montre sans attendre sa page.
+const PATIENCE: Duration = Duration::from_millis(1200);
+
+fn devant(w: &WebviewWindow) {
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
 /// Ouvre le livre, ou le fait revenir devant.
 pub fn livre(app: &AppHandle) {
     let app = app.clone();
     // Créer une fenêtre depuis un geste de Windows le bloquerait : on passe par une autre tâche.
     std::thread::spawn(move || {
+        let etat = app.state::<Etat>();
+        // Un second clic pendant qu'elle se prépare n'en fait pas une deuxième.
+        let _seul = prends(&etat.creation);
         if let Some(w) = app.get_webview_window(LIVRE) {
             let _ = w.unminimize();
-            let _ = w.show();
-            let _ = w.set_focus();
-            return;
+            return devant(&w);
         }
-        *prends(&app.state::<Etat>().ouverture) = Some(Instant::now());
-        if let Err(e) = creer_livre(&app) {
-            journal(&app, &format!("le livre ne s'ouvre pas : {e}"));
-        }
-        // Un PC qui rame, comme au tout premier lancement : mieux vaut un cuir encore sans page que rien du tout.
-        std::thread::sleep(Duration::from_millis(1200));
-        if let Some(w) = app.get_webview_window(LIVRE).filter(|w| !w.is_visible().unwrap_or(true)) {
-            let _ = w.show();
-            let _ = w.set_focus();
+        *prends(&etat.ouverture) = Some(Instant::now());
+        patienter(&app);
+        match creer_livre(&app) {
+            // Déjà montrée par Windows : Tauri doit le savoir, il la cacherait au premier changement.
+            Ok(w) if prends(&etat.ouverture).is_some_and(|t| t.elapsed() > PATIENCE) => devant(&w),
+            Ok(_) => {}
+            Err(e) => journal(&app, &format!("le livre ne s'ouvre pas : {e}")),
         }
     });
 }
 
-fn creer_livre(app: &AppHandle) -> tauri::Result<()> {
-    let c = prends(&app.state::<Etat>().reglages).cadre;
-    let w = WebviewWindowBuilder::new(app, LIVRE, WebviewUrl::App("index.html".into()))
+/// Un PC qui rame, comme au tout premier lancement, met des secondes à préparer la page : mieux vaut un cuir encore nu que rien du tout.
+fn patienter(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(PATIENCE);
+        if prends(&app.state::<Etat>().ouverture).is_none() {
+            return;
+        }
+        match app.get_webview_window(LIVRE) {
+            Some(w) => devant(&w),
+            None => pc::montrer_tot("Carnet"),
+        }
+    });
+}
+
+fn creer_livre(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let ecrans = app.available_monitors().unwrap_or_default();
+    let echelle = |c: &Cadre| ecrans.iter().find(|m| {
+        let (p, t) = (m.position(), m.size());
+        c.x + 200 < p.x + t.width as i32 && c.x + c.l as i32 > p.x + 200 && c.y + 20 >= p.y && c.y + 100 < p.y + t.height as i32
+    }).map(|m| m.scale_factor());
+    let garde = prends(&app.state::<Etat>().reglages).cadre;
+    let garde = garde.and_then(|c| Some((c, echelle(&c)?)));
+    let b = WebviewWindowBuilder::new(app, LIVRE, WebviewUrl::App("index.html".into()))
         .title("Carnet")
-        .inner_size(1440., 900.)
         .min_inner_size(1024., 700.)
-        .center()
         .visible(false)
         .theme(Some(Theme::Dark))
         .background_color(Color(CUIR.0, CUIR.1, CUIR.2, 255))
         // Une image déposée va au livre, pas à la fenêtre.
-        .disable_drag_drop_handler()
-        .build()?;
-    pc::habiller(&w);
-    let ecrans = w.available_monitors().unwrap_or_default();
-    let visible = |c: &Cadre| ecrans.iter().any(|m| {
-        let (p, t) = (m.position(), m.size());
-        c.x + 200 < p.x + t.width as i32 && c.x + c.l as i32 > p.x + 200 && c.y + 20 >= p.y && c.y + 100 < p.y + t.height as i32
-    });
-    match c {
-        Some(c) if visible(&c) => {
-            let _ = w.set_size(PhysicalSize::new(c.l, c.h));
-            let _ = w.set_position(PhysicalPosition::new(c.x, c.y));
-            if c.plein {
-                let _ = w.maximize();
-            }
-        }
+        .disable_drag_drop_handler();
+    let b = match garde {
+        Some((c, k)) => b.inner_size(c.l as f64 / k, c.h as f64 / k).position(c.x as f64 / k, c.y as f64 / k).maximized(c.plein),
         // La première fois : toute la place, si l'écran est à peine plus grand que le livre.
-        _ => {
-            let petit = w.current_monitor().ok().flatten().is_none_or(|m| (m.size().width as f64) < 1700. * m.scale_factor() || (m.size().height as f64) < 1040. * m.scale_factor());
-            if petit {
-                let _ = w.maximize();
-            }
-        }
+        None => b.inner_size(1440., 900.).center().maximized(app.primary_monitor().ok().flatten().is_none_or(|m| {
+            (m.size().width as f64) < 1700. * m.scale_factor() || (m.size().height as f64) < 1040. * m.scale_factor()
+        })),
+    };
+    let w = b.build()?;
+    pc::habiller(&w);
+    if let Some((c, _)) = garde.filter(|(c, _)| !c.plein) {
+        // Entre deux écrans aux échelles différentes, seuls les points exacts comptent.
+        let _ = w.set_size(PhysicalSize::new(c.l, c.h));
+        let _ = w.set_position(PhysicalPosition::new(c.x, c.y));
     }
-    Ok(())
+    Ok(w)
 }
 
 pub fn montrer_livre(app: &AppHandle) {
@@ -80,8 +97,7 @@ pub fn montrer_livre(app: &AppHandle) {
         journal(app, &format!("livre ouvert en {} ms", t.elapsed().as_millis()));
     }
     if let Some(w) = app.get_webview_window(LIVRE) {
-        let _ = w.show();
-        let _ = w.set_focus();
+        devant(&w);
     }
 }
 
@@ -149,6 +165,8 @@ pub fn preparer_note(app: &AppHandle, dans: u64) {
 }
 
 fn creer_note(app: &AppHandle) {
+    let etat = app.state::<Etat>();
+    let _seule = prends(&etat.creation);
     if app.get_webview_window(NOTE).is_some() {
         return;
     }
@@ -199,8 +217,7 @@ pub fn note(app: &AppHandle) {
             placer(&w);
             let _ = w.emit_to(NOTE, "montre", ());
         }
-        let _ = w.show();
-        let _ = w.set_focus();
+        devant(&w);
     });
 }
 
